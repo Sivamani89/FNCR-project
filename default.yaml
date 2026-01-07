@@ -1,0 +1,87 @@
+# Orion Star - Learned Compression Configuration
+
+# Data
+data:
+  raw_dir: "data/raw"
+  splits_dir: "data/splits"
+  train_split: 0.70  # 70% scenes for training
+  val_split: 0.15    # 15% scenes for validation
+  test_split: 0.15   # 15% scenes for testing
+  image_size: 256    # Crop/resize to this resolution
+  random_seed: 42
+
+# Model Architecture
+model:
+  latent_channels: 96         # Number of channels in latent representation (reduced for speed)
+  downscale_factor: 16        # Image size / latent size (256/16 = 16×16 latent)
+  
+  # Fourier Encoding
+  fourier_features: 64        # Number of Fourier basis functions (reduced for speed)
+  fourier_scale: 10.0         # Frequency scale for positional encoding
+  
+  # Conditioning Flags (for ablation studies)
+  use_xy: true                # Use Fourier positional encoding
+  use_rays: false             # Use ray direction conditioning (expensive)
+  use_view: true              # Use view angle embedding
+  use_tf: false               # Use transfer function vector (not applicable here)
+  
+  # Architecture Details (reduced for speed)
+  encoder_channels: [48, 96, 192, 384]
+  decoder_channels: [384, 192, 96, 48]
+
+# Training
+training:
+  epochs: 35
+  batch_size: 32              # Patches per batch (increased for M2 Pro 32GB)
+  patch_size: 256             # Extract 256×256 patches for training
+  num_workers: 4              # DataLoader workers
+  
+  # Optimization
+  optimizer: "AdamW"
+  learning_rate: 0.0001
+  weight_decay: 0.00001
+  lr_scheduler: "cosine"      # "cosine" or "plateau"
+  warmup_epochs: 5
+  use_amp: true               # Automatic mixed precision (faster on M2 Pro)
+  
+  # Rate-Distortion Trade-off
+  lambda_rate: 0.1            # Weight for bitrate penalty (increased to encourage compression)
+  distortion_losses:
+    l1: 1.0                   # L1 pixel loss weight
+    lpips: 0.0                # Perceptual loss weight (DISABLED for speed - enable after epoch 30)
+  
+  # Quantization
+  quantize_training: true     # Apply noise during training
+  quantize_noise_std: 0.5     # Std of quantization noise
+  
+  # Checkpointing
+  save_every: 5               # Save checkpoint every N epochs
+  validate_every: 1           # Run validation every N epochs
+  early_stopping_patience: 15 # Stop if no improvement for N epochs (0 = disabled)
+  
+# Evaluation
+evaluation:
+  metrics:
+    - "psnr"
+    - "ssim"
+    - "ms-ssim"
+    - "lpips"
+    - "bpp"
+  save_reconstructions: true
+  save_comparisons: true       # Side-by-side with original
+  
+# Baselines (Traditional Codecs)
+baselines:
+  webp:
+    quality_levels: [10, 20, 30, 40, 50, 60, 70, 80, 90]
+
+# Paths
+paths:
+  checkpoints: "checkpoints"
+  logs: "logs"
+  eval_out: "eval_out"
+  figures: "figures"
+
+# Reproducibility
+seed: 42
+deterministic: true
